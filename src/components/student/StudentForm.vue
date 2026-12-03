@@ -57,6 +57,41 @@
       </p>
     </div>
 
+    <div class="student-form__row">
+      <div class="student-form__field">
+        <label class="student-form__label" for="student-age">Edad</label>
+        <input
+          id="student-age"
+          v-model.trim="age"
+          class="student-form__input"
+          type="number"
+          min="1"
+          placeholder="Años"
+          :aria-invalid="Boolean(ageError)"
+          :aria-describedby="ageError ? 'student-age-error' : undefined"
+        />
+        <p v-if="ageError" id="student-age-error" class="student-form__field-error">
+          {{ ageError }}
+        </p>
+      </div>
+
+      <div class="student-form__field">
+        <label class="student-form__label" for="student-phone">Teléfono de contacto</label>
+        <input
+          id="student-phone"
+          v-model.trim="phone"
+          class="student-form__input"
+          type="tel"
+          placeholder="600 000 000"
+          :aria-invalid="Boolean(phoneError)"
+          :aria-describedby="phoneError ? 'student-phone-error' : undefined"
+        />
+        <p v-if="phoneError" id="student-phone-error" class="student-form__field-error">
+          {{ phoneError }}
+        </p>
+      </div>
+    </div>
+
     <label class="student-form__attends-workshop">
       <input v-model="attendsWorkshop" type="checkbox" class="student-form__checkbox" />
       Además, está apuntado a un taller
@@ -148,6 +183,14 @@ const firstName = ref(props.student?.firstName ?? '')
 const lastName = ref(props.student?.lastName ?? '')
 const educationalStage = ref(props.student?.educationalStage ?? '')
 
+// Opcionales: puede que la administradora todavia no los sepa al dar de
+// alta al alumno, y los rellene o corrija mas tarde editando su ficha
+const age = ref(props.student?.age != null ? String(props.student.age) : '')
+const phone = ref(props.student?.phone ?? '')
+
+// Mismo formato que ya valida el formulario publico "¡Apúntate ya!"
+const PHONE_PATTERN = /^[6789][0-9]{8}$/
+
 // Este panel es solo para altas formales (Refuerzo); por eso el servicio
 // no se elige, es siempre el mismo. A mayores, se puede marcar que el
 // alumno también asiste a un taller concreto — tanto al darlo de alta
@@ -160,6 +203,8 @@ const firstNameError = ref('')
 const lastNameError = ref('')
 const educationalStageError = ref('')
 const workshopIdError = ref('')
+const ageError = ref('')
+const phoneError = ref('')
 
 const status = ref('idle')
 const submitErrorMessage = ref('')
@@ -192,11 +237,26 @@ function validate() {
   educationalStageError.value = educationalStage.value ? '' : 'Selecciona una etapa educativa'
   workshopIdError.value = attendsWorkshop.value && !workshopId.value ? 'Selecciona un taller' : ''
 
+  // La edad y el telefono son opcionales: solo se validan si se han rellenado.
+  // Ojo: Vue convierte a numero el v-model de un input type="number" en
+  // cuanto se escribe en el (aunque no se use el modificador .number), asi
+  // que "age.value" pasa de ser el texto "" a ser un Number en cuanto hay
+  // algo escrito. Por eso aqui se compara con la cadena vacia en vez de
+  // usar "age.value &&¦", que trataria por error el 0 como "vacio"
+  ageError.value =
+    age.value !== '' && Number(age.value) <= 0 ? 'La edad debe ser un número mayor que 0' : ''
+  phoneError.value =
+    phone.value && !PHONE_PATTERN.test(phone.value)
+      ? 'El teléfono debe tener 9 dígitos y empezar por 6, 7, 8 o 9'
+      : ''
+
   return (
     !firstNameError.value &&
     !lastNameError.value &&
     !educationalStageError.value &&
-    !workshopIdError.value
+    !workshopIdError.value &&
+    !ageError.value &&
+    !phoneError.value
   )
 }
 
@@ -212,6 +272,8 @@ async function handleSubmit() {
     lastName: lastName.value,
     educationalStage: educationalStage.value,
     serviceOfInterest: isEditing.value ? props.student.serviceOfInterest : 'Clases de Refuerzo',
+    age: age.value !== '' ? Number(age.value) : null,
+    phone: phone.value || null,
   }
 
   try {
