@@ -26,6 +26,8 @@ const STUDENT = {
   lastName: 'García',
   educationalStage: 'PRIMARIA',
   serviceOfInterest: 'Clases de Refuerzo',
+  age: 8,
+  phone: '611222333',
 }
 
 describe('StudentForm.vue', () => {
@@ -68,9 +70,53 @@ describe('StudentForm.vue', () => {
         lastName: 'García Pérez',
         educationalStage: 'PRIMARIA',
         serviceOfInterest: 'Clases de Refuerzo',
+        age: null,
+        phone: null,
       })
       expect(createEnrollment).not.toHaveBeenCalled()
       expect(wrapper.emitted('created')).toBeTruthy()
+    })
+
+    it('sends age and phone when they are filled in', async () => {
+      fetchWorkshops.mockResolvedValueOnce({ data: [] })
+      createStudent.mockResolvedValueOnce({
+        data: { id: 1, firstName: 'Lucía', lastName: 'García Pérez', status: 'ACTIVE' },
+      })
+
+      const wrapper = mount(StudentForm)
+      await flushPromises()
+
+      await wrapper.find('#student-first-name').setValue('Lucía')
+      await wrapper.find('#student-last-name').setValue('García Pérez')
+      await wrapper.find('#student-stage').setValue('PRIMARIA')
+      await wrapper.find('#student-age').setValue('8')
+      await wrapper.find('#student-phone').setValue('611222333')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+
+      expect(createStudent).toHaveBeenCalledWith(
+        expect.objectContaining({ age: 8, phone: '611222333' })
+      )
+    })
+
+    it('shows validation errors for an invalid age or phone, without blocking empty ones', async () => {
+      fetchWorkshops.mockResolvedValueOnce({ data: [] })
+
+      const wrapper = mount(StudentForm)
+      await flushPromises()
+
+      await wrapper.find('#student-first-name').setValue('Lucía')
+      await wrapper.find('#student-last-name').setValue('García Pérez')
+      await wrapper.find('#student-stage').setValue('PRIMARIA')
+      await wrapper.find('#student-age').setValue('0')
+      await wrapper.find('#student-phone').setValue('123')
+      await wrapper.find('form').trigger('submit')
+
+      expect(wrapper.text()).toContain('La edad debe ser un número mayor que 0')
+      expect(wrapper.text()).toContain(
+        'El teléfono debe tener 9 dígitos y empezar por 6, 7, 8 o 9'
+      )
+      expect(createStudent).not.toHaveBeenCalled()
     })
 
     it('shows the workshop field only when the checkbox is checked, and requires a workshop', async () => {
@@ -145,6 +191,8 @@ describe('StudentForm.vue', () => {
 
       expect(wrapper.text()).toContain('Editar alumno')
       expect(wrapper.find('#student-first-name').element.value).toBe('Lucía')
+      expect(wrapper.find('#student-age').element.value).toBe('8')
+      expect(wrapper.find('#student-phone').element.value).toBe('611222333')
       expect(wrapper.find('.student-form__checkbox').element.checked).toBe(true)
       expect(wrapper.find('#student-workshop').element.value).toBe('5')
     })
